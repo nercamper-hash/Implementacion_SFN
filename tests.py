@@ -27,6 +27,13 @@ from sfn import (
     decrypt_feistel,
 )
 
+from avalanche import (
+    flip_bit,
+    hamming_distance,
+    avalanche_test,
+    full_avalanche_test,
+)
+
 from main import TEST_VECTORS
 
 from constants import (
@@ -458,6 +465,99 @@ class TestSFN(unittest.TestCase):
     def test_invalid_ciphertext(self):
         with self.assertRaises(ValueError):
             decrypt("1234", "000000000000000000000000")
+
+class TestAvalanche(unittest.TestCase):
+
+    def test_flip_first_bit(self):
+        result = flip_bit("0000000000000000", 0)
+
+        self.assertEqual(result, "8000000000000000")
+
+    def test_flip_last_bit(self):
+        result = flip_bit("0000000000000000", 63)
+
+        self.assertEqual(result, "0000000000000001")
+
+    def test_flip_bit_twice(self):
+        plaintext = "123456789ABCDEF0"
+
+        modified = flip_bit(plaintext, 15)
+        recovered = flip_bit(modified, 15)
+
+        self.assertEqual(recovered, plaintext)
+
+    def test_invalid_bit_position(self):
+        with self.assertRaises(ValueError):
+            flip_bit("0000000000000000", 64)
+
+    def test_hamming_distance_zero(self):
+        result = hamming_distance(
+            "0000000000000000",
+            "0000000000000000"
+        )
+
+        self.assertEqual(result, 0)
+
+    def test_hamming_distance_maximum(self):
+        result = hamming_distance(
+            "0000000000000000",
+            "FFFFFFFFFFFFFFFF"
+        )
+
+        self.assertEqual(result, 64)
+
+    def test_hamming_distance_one(self):
+        result = hamming_distance(
+            "0000000000000000",
+            "0000000000000001"
+        )
+
+        self.assertEqual(result, 1)
+
+    def test_individual_avalanche(self):
+        result = avalanche_test(
+            "0000000000000000",
+            "000000000000000000000000",
+            63
+        )
+
+        self.assertEqual(result["changed_bits"], 28)
+        self.assertEqual(result["percentage"], 43.75)
+
+    def test_avalanche_differences(self):
+        result = avalanche_test(
+            "0000000000000000",
+            "000000000000000000000000",
+            63
+        )
+
+        self.assertEqual(len(result["differences"]), 64)
+
+        self.assertEqual(
+            sum(result["differences"]),
+            result["changed_bits"]
+        )
+
+    def test_full_avalanche(self):
+        result = full_avalanche_test(
+            "0000000000000000",
+            "000000000000000000000000"
+        )
+
+        self.assertEqual(result["total_experiments"], 64)
+        self.assertEqual(len(result["results"]), 64)
+        self.assertEqual(result["minimum"], 21)
+        self.assertEqual(result["maximum"], 40)
+
+        self.assertAlmostEqual(
+            result["average"],
+            31.640625
+        )
+
+        self.assertAlmostEqual(
+            result["average_percentage"],
+            49.4384765625
+        )
 
 
 if __name__ == "__main__":
