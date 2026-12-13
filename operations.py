@@ -122,12 +122,9 @@ def p_layer(state):
         for value in row
     )
 
-    permuted_bits = ["0"] * 32
-
-    for i in range(32):
-        permuted_bits[P_LAYER[i]] = bits[i]
-
-    binary_result = "".join(permuted_bits)
+    binary_result = "".join(
+        bits[j] for j in P_LAYER
+    )
 
     values = [
         int(binary_result[i:i + 4], 2)
@@ -143,7 +140,8 @@ def mix_xors(state):
     if len(state) != 2 or any(len(row) != 4 for row in state):
         raise ValueError("Se necesita una matriz de 2x4.")
 
-    x = [value for row in state for value in row]
+    # Numeración desde el nibble menos significativo
+    x = [value for row in state for value in row][::-1]
 
     y = [0] * 8
 
@@ -163,4 +161,9 @@ def mix_xors(state):
 
     y[7] = x[0] ^ x[2] ^ x[3] ^ x[4] ^ x[7]
 
+    # Recuperar el orden original de representación
+    y.reverse()
+
     return [y[:4], y[4:]]
+
+ 

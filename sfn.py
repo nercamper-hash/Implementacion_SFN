@@ -85,3 +85,79 @@ def encrypt(plaintext, key):
     )
 
     return matrix_to_hex(state), trace
+
+
+def decrypt_sp(state, rk):
+    """Deshace una ronda de cifrado SP."""
+
+    x = substitute(state, S1_BOX)
+
+    x = mix_rows(x)
+
+    x = mix_columns(x)
+
+    x = substitute(x, S1_BOX)
+
+    x = add_round_key(x, rk)
+
+    return x[2:] + x[:2]
+
+
+def decrypt_feistel(state, rk):
+    """Deshace una ronda de cifrado Feistel."""
+
+    new_left, new_right = state[:2], state[2:]
+
+    left = [row.copy() for row in new_right]
+
+    x = add_round_key(left, rk[:2])
+
+    x = substitute(x, S2_BOX)
+
+    x = p_layer(x)
+
+    x = mix_xors(x)
+
+    x = substitute(x, S2_BOX)
+
+    right = add_round_key(new_left, x)
+
+    return left + right
+
+
+def decrypt(ciphertext, key):
+    """Descifra un bloque de 64 bits utilizando SFN."""
+
+    state = hex_to_matrix(ciphertext)
+
+    keys, expansion = key_expansion(key)
+
+    # Deshacer la transformación final del cifrado
+    state = add_round_key(state, keys[-1])
+
+    state = state[2:] + state[:2]
+
+    trace = []
+
+    # Recorrer las rondas en orden inverso
+    for i, bit, _, _, _ in reversed(expansion):
+
+        before = matrix_to_hex(state)
+
+        if bit == 0:
+            structure = "SP"
+            state = decrypt_sp(state, keys[i])
+
+        else:
+            structure = "Feistel"
+            state = decrypt_feistel(state, keys[i])
+
+        trace.append((
+            i,
+            bit,
+            structure,
+            before,
+            matrix_to_hex(state),
+        ))
+
+    return matrix_to_hex(state), trace

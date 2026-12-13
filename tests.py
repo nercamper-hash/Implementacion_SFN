@@ -18,6 +18,17 @@ from key_expansion import (
     key_expansion,
 )
 
+from sfn import (
+    encrypt,
+    decrypt,
+    encrypt_sp,
+    decrypt_sp,
+    encrypt_feistel,
+    decrypt_feistel,
+)
+
+from main import TEST_VECTORS
+
 from constants import (
     S1_BOX,
     S2_BOX,
@@ -221,7 +232,7 @@ class TestFeistelOperations(unittest.TestCase):
 
         result = p_layer(state)
 
-        self.assertEqual(matrix_to_hex(result), "941D83B4")
+        self.assertEqual(matrix_to_hex(result), "5B17288A")
 
     def test_p_layer_zero(self):
         state = [[0, 0, 0, 0], [0, 0, 0, 0]]
@@ -242,14 +253,14 @@ class TestFeistelOperations(unittest.TestCase):
 
         result = p_layer(state)
 
-        self.assertEqual(matrix_to_hex(result), "00400000")
+        self.assertEqual(matrix_to_hex(result), "00800000")
 
     def test_p_layer_last_bit(self):
         state = [[0, 0, 0, 0], [0, 0, 0, 1]]
 
         result = p_layer(state)
 
-        self.assertEqual(matrix_to_hex(result), "00020000")
+        self.assertEqual(matrix_to_hex(result), "00008000")
 
     def test_p_layer_invalid_dimensions(self):
         state = hex_to_matrix("123456789ABCDEF0")
@@ -262,7 +273,7 @@ class TestFeistelOperations(unittest.TestCase):
 
         result = mix_xors(state)
 
-        self.assertEqual(matrix_to_hex(result), "B2699DC3")
+        self.assertEqual(matrix_to_hex(result), "3608269B")
 
     def test_mix_xors_zero(self):
         state = [[0, 0, 0, 0], [0, 0, 0, 0]]
@@ -282,7 +293,7 @@ class TestFeistelOperations(unittest.TestCase):
 
         result = mix_xors(p_layer(state))
 
-        self.assertEqual(matrix_to_hex(result), "8973B479")
+        self.assertEqual(matrix_to_hex(result), "2C0699FF")
 
 class TestKeyExpansion(unittest.TestCase):
 
@@ -366,6 +377,87 @@ class TestKeyExpansion(unittest.TestCase):
     def test_invalid_key(self):
         with self.assertRaises(ValueError):
             key_expansion("1234")
+
+class TestSFN(unittest.TestCase):
+
+    def test_encrypt_sp_decrypt_sp(self):
+        state = hex_to_matrix("123456789ABCDEF0")
+        rk = hex_to_matrix("169529ACFD59B08B")
+
+        encrypted = encrypt_sp(state, rk)
+        recovered = decrypt_sp(encrypted, rk)
+
+        self.assertEqual(recovered, state)
+
+    def test_encrypt_feistel_decrypt_feistel(self):
+        state = hex_to_matrix("123456789ABCDEF0")
+        rk = hex_to_matrix("169529ACFD59B08B")
+
+        encrypted = encrypt_feistel(state, rk)
+        recovered = decrypt_feistel(encrypted, rk)
+
+        self.assertEqual(recovered, state)
+
+    def test_official_encryption_vectors(self):
+        for plaintext, key, expected in TEST_VECTORS:
+            with self.subTest(key=key, plaintext=plaintext):
+                result, _ = encrypt(plaintext, key)
+                self.assertEqual(result, expected)
+
+    def test_official_decryption_vectors(self):
+        for plaintext, key, ciphertext in TEST_VECTORS:
+            with self.subTest(key=key, ciphertext=ciphertext):
+                result, _ = decrypt(ciphertext, key)
+                self.assertEqual(result, plaintext)
+
+    def test_encryption_decryption(self):
+        plaintext = "123456789ABCDEF0"
+        key = "ABCDEF1234567890ABCDEF12"
+
+        ciphertext, _ = encrypt(plaintext, key)
+        recovered, _ = decrypt(ciphertext, key)
+
+        self.assertEqual(recovered, plaintext)
+
+    def test_encryption_rounds(self):
+        _, trace = encrypt(
+            "0000000000000000",
+            "000000000000000000000000"
+        )
+
+        self.assertEqual(len(trace), 32)
+        self.assertEqual(trace[0][0], 0)
+        self.assertEqual(trace[-1][0], 31)
+
+    def test_decryption_rounds(self):
+        _, trace = decrypt(
+            "308D4520E35AE7B2",
+            "000000000000000000000000"
+        )
+
+        self.assertEqual(len(trace), 32)
+        self.assertEqual(trace[0][0], 31)
+        self.assertEqual(trace[-1][0], 0)
+
+    def test_reverse_round_states(self):
+        plaintext = "673605E0856A91FB"
+        key = "169529ACFD59B08BF85A2130"
+
+        ciphertext, enc_trace = encrypt(plaintext, key)
+        _, dec_trace = decrypt(ciphertext, key)
+
+        for enc, dec in zip(enc_trace, reversed(dec_trace)):
+            self.assertEqual(enc[0], dec[0])
+            self.assertEqual(enc[3], dec[4])
+            self.assertEqual(enc[4], dec[3])
+
+    def test_invalid_plaintext(self):
+        with self.assertRaises(ValueError):
+            encrypt("1234", "000000000000000000000000")
+
+    def test_invalid_ciphertext(self):
+        with self.assertRaises(ValueError):
+            decrypt("1234", "000000000000000000000000")
 
 
 if __name__ == "__main__":

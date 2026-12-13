@@ -1,4 +1,4 @@
-from sfn import encrypt
+from sfn import encrypt, decrypt
 
 
 TEST_VECTORS = [
@@ -31,35 +31,53 @@ TEST_VECTORS = [
 
 
 def main():
-    passed = 0
+    encryption_passed = 0
+    decryption_passed = 0
 
     print("=" * 60)
-    print("       VALIDACIÓN DEL CIFRADO SFN")
+    print("       VALIDACIÓN DEL ALGORITMO SFN")
     print("=" * 60)
 
     for number, (plaintext, key, expected) in enumerate(
         TEST_VECTORS, start=1
     ):
-        ciphertext, trace = encrypt(plaintext, key)
+        ciphertext, _ = encrypt(plaintext, key)
+
+        recovered, _ = decrypt(expected, key)
 
         print(f"\nVECTOR DE PRUEBA {number}")
         print("-" * 60)
 
-        print(f"Texto plano:    {plaintext}")
-        print(f"Clave:          {key}")
-        print(f"Esperado:       {expected}")
-        print(f"Obtenido:       {ciphertext}")
+        print(f"Texto plano:       {plaintext}")
+        print(f"Clave:             {key}")
+        print(f"Cifrado esperado:  {expected}")
+        print(f"Cifrado obtenido:  {ciphertext}")
+        print(f"Texto recuperado:  {recovered}")
 
         if ciphertext == expected:
-            print("Resultado: CORRECTO")
-            passed += 1
+            print("Cifrado: CORRECTO")
+            encryption_passed += 1
         else:
-            print("Resultado: INCORRECTO")
+            print("Cifrado: INCORRECTO")
 
-        print(f"Rondas ejecutadas: {len(trace)}")
+        if recovered == plaintext:
+            print("Descifrado: CORRECTO")
+            decryption_passed += 1
+        else:
+            print("Descifrado: INCORRECTO")
 
     print("\n" + "=" * 60)
-    print(f"Vectores superados: {passed}/{len(TEST_VECTORS)}")
+    print("RESUMEN DE RESULTADOS")
+    print("=" * 60)
+
+    print(
+        f"Cifrado: {encryption_passed}/{len(TEST_VECTORS)}"
+    )
+
+    print(
+        f"Descifrado: {decryption_passed}/{len(TEST_VECTORS)}"
+    )
+
     print("=" * 60)
 
 
